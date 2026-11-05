@@ -1,7 +1,9 @@
 import sqlite3 
 import logging
+from pandas import read_sql_query
 from pathlib import Path
 
+logger = logging.getLogger(__name__)
 
 
 class SQLite3DatabaseConnection():
@@ -68,6 +70,30 @@ class SQLite3DatabaseConnection():
                 raise e
             
         return False
+
+
+def query_db(source_db: str, query: str, *args):
+    logger.debug("executing query: \n %s", query)
+    with SQLite3DatabaseConnection(source_db) as conn:
+        if query.strip().upper().startswith(('CREATE', 'INSERT', 'DELETE', 'DROP')):
+            cursor = conn.cursor()
+            cursor.execute(query,args)
+            return None
+        
+        return read_sql_query(query, conn, params=args if args else None)
+
+
+def get_table_names(source_db: str):
+    "Extracts tables names from database"
+    logger.debug("Extracting table names from database '%s' ...", source_db)
+    try:
+        table_names = query_db(source_db, """SELECT tbl_name FROM sqlite_master WHERE type = 'table';""")['tbl_name'].tolist()
+        logger.debug("Successfully extracted following %d tables from database '%s':\n%s", len(table_names), source_db, table_names)
+        return table_names
+    except Exception as e:
+        logger.critical("Failed to extract table names from database '%s':\n    %s", source_db, e)
+        raise 
+        
 
 if __name__ == "__main__":
     logger = logging.getLogger(__name__)
