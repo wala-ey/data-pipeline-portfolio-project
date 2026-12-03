@@ -22,3 +22,20 @@ Raw educational data is inherently messy—containing string-formatted dates, mi
 1. **Clone the repository:**
    ```bash
    git clone [https://github.com/](https://github.com/)[wala]/data-pipeline-portfolio-project.git
+
+```mermaid
+flowchart TD
+    run_script[Bash runs ETL orchestrator] --> tests[Test methods work]
+    tests -- Fail --> tests_fail[Abort]
+    tests -- Success --> run_extract[Extract data]
+
+    run_extract -- Fail --> run_extract_fail[Abort]
+    run_extract -- Success --> run_trans[Transform data]
+    run_trans -- Fail --> run_trans_fail[Abort]
+    run_trans -- Success --> run_load[Load data into clean DB and analytics CSV]
+    run_load -- Success --> run_update{Is there an update?}
+    run_update -- Yes --> validate_db(Validate database)
+    validate_db -- Valid --> run_extract
+    validate_db -- Invalid --> end_process
+    run_update -- No --> end_process(End)
+```
