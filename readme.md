@@ -37,6 +37,6 @@ flowchart TD
     run_update -- Yes --> validate_db(Validate database)
     validate_db -- Valid --> run_extract
     validate_db -- Invalid --> validate_db_f[Log error]
-    validate_db --> end_process
+    validate_db_f --> end_process
     run_update -- No --> end_process(End)
 ```
