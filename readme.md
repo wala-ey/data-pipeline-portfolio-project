@@ -25,17 +25,17 @@ Raw educational data is inherently messy—containing string-formatted dates, mi
 
 ```mermaid
 flowchart TD
-   run_script[Bash runs ETL orchestrator] --> tests[Test methods work]
-   tests -- Fail --> tests_fail[Log error]
-   tests -- Success --> database_checker[Test database is comptible to pipeline]
-   database_checker -- compatible --> updates{Has there been an update?}
-   database_checker --incompatible --> database_checker_f(Log error, abort)
-   updates -- yes --> run_extract(begin pipeline, run extraction)
-   updates -- no --> updates_f(No ETL needed, log error, abort)
-   run_extract -- Fail --> run_extract_fail[Log error]
+   run_script[Bash runs ETL orchestrator] --> tests[Run health and unit checks]
+   tests -- Fail --> tests_fail[Log error and exit]
+   tests -- Success --> database_checker[Check database compatibility]
+   database_checker -- Compatible --> updates{Has there been an update?}
+   database_checker -- Incompatible --> database_checker_f(Log error and abort)
+   updates -- Yes --> run_extract[Run extraction]
+   updates -- No --> updates_f(No update; log info and skip)
+   run_extract -- Fail --> run_extract_fail[Log error and exit]
    run_extract -- Success --> run_trans[Transform data]
-   run_trans -- Fail --> run_trans_fail[Log error]
-   run_trans -- Success --> run_load[Load data into clean DB and analytics CSV]
-   run_load -- Fail --> run_load_f[Log error, rollback, abort]
-   run_load -- Success --> end_process(End)
+   run_trans -- Fail --> run_trans_fail[Log error and exit]
+   run_trans -- Success --> run_load[Load into clean DB and analytics CSV]
+   run_load -- Fail --> run_load_f(Log error, roll back, and abort)
+   run_load -- Success --> end_process([End])
 ```
