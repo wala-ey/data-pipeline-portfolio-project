@@ -1,7 +1,8 @@
-from db_utilities import get_table_names, query_db
+from db_utilities import get_table_names, query_db, SQLite3DatabaseConnection
 import logging 
 from collections import deque 
 import tempfile
+from pandas import read_sql_query
 import datetime as dt
 import json
 import sys
@@ -15,20 +16,20 @@ class IncomingDatabaseCheck:
     def _db_version_info(self):
         "database version log info"
         with open(self.db_version_log_path, encoding='utf-8') as db_version_logs:
-
             try:
                 self.origional_db_version_info = json.loads(db_version_logs.readline().strip())
-                self.origional_db = self.origional_db_version_info["source"]
+                self.origional_db = self.origional_db_version_info["source_db_path"]
                 self.logger.info("origional_db_version_info:\n'%s'", self.origional_db_version_info)
             except Exception as e:
-                self.logger.critical("couldn't get origional_db_version_info")
+                self.logger.critical("couldn't get origional_db_version_info \n'%s'", e)
             try:
-                self.previous_db_version_info = json.loads((deque(db_version_logs, maxlen=1)[0]).strip())
-                self.previous_db = self.previous_db_version_info["source"]
+                db_version_logs.seek(0)
+                self.previous_db_version_info = json.loads(deque((line.strip() for line in db_version_logs if line.strip()), maxlen=1)[0])
+                self.previous_db = self.previous_db_version_info["source_db_path"]
                 self.logger.info("previous_db_version_info:\n'%s'", self.previous_db_version_info)
 
             except Exception as e:
-                self.logger.critical("couldn't get previous_db_version_info")
+                self.logger.critical("couldn't get previous_db_version_info \n'%s'", e)
                 raise     
     def has_expected_tables(self):
         "makes sure the db is compatible to the pipeline"
@@ -57,7 +58,7 @@ class IncomingDatabaseCheck:
         self._db_version_info()
         valid_cademycode_students_schema = tuple(sorted(query_db(self.origional_db, "PRAGMA table_info(cademycode_students)")["name"].to_list()))
         
-        if source_db_cademycode_students_schema.sort() == valid_cademycode_students_schema.sort():
+        if source_db_cademycode_students_schema == valid_cademycode_students_schema:
             self.logger.debug("")
             return True
         else:
@@ -68,9 +69,11 @@ class IncomingDatabaseCheck:
         self._db_version_info()
         current_db = self.source_db
         try:
-            row_changes = query_db(current_db, f"""
-            ATTACH DATABASE '{self.previous_db}' AS previous_db;
-            SELECT 
+            with SQLite3DatabaseConnection(current_db) as conn:
+                cursor = conn.cursor()
+                cursor.execute(f"ATTACH DATABASE '{self.previous_db}' AS previous_db;")
+                row_changes = read_sql_query("""
+                                SELECT 
                 ( 
                     SELECT COUNT(*) 
                     FROM main.cademycode_students AS c
@@ -89,7 +92,9 @@ class IncomingDatabaseCheck:
                             WHERE p.uuid = c.uuid 
                             )
                 ) AS rows_deleted;
-            """)
+                """, conn)
+
+            
             self.rows_added = int(row_changes["rows_added"].iloc[0])
             self.rows_deleted = int(row_changes["rows_deleted"].iloc[0])
 
@@ -105,9 +110,9 @@ class IncomingDatabaseCheck:
         #write to version log 
         try:
             current_db_version_info = {
-                    "version": self.previous_db_version_info()["version"] + 1,
+                    "version": self.previous_db_version_info["version"] + 1,
                     "captured at": dt.datetime.now(dt.timezone.utc).isoformat(),
-                    "source_db": self.source_db,
+                    "source_db_path": self.source_db,
                     "rows_added": self.rows_added,
                     "rows_deleted": self.rows_deleted
             }
@@ -126,6 +131,7 @@ class IncomingDatabaseCheck:
                 if (self.rows_added >  0) or (self.rows_deleted > 0):
                     self.logger.debug("%s rows_added and %s rows deleted from previous_db '%s'", self.rows_added, self.rows_deleted, self.previous_db)
                     self.log_current_version()
+                    
         else:
             self.logger.info("Checks failed, cannnot run ETL pipeline on database '%s'", self.source_db)
             
