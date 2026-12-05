@@ -1,6 +1,6 @@
 from tempfile import NamedTemporaryFile
 import unittest
-from db_changelogger import Update
+from database_checker import IncomingDatabaseCheck
 
 class TestIncomingDatabaseCheck(unittest.TestCase):
     
