@@ -1,0 +1,141 @@
+from db_utilities import get_table_names, query_db
+import logging 
+from collections import deque 
+import tempfile
+import datetime as dt
+import json
+import sys
+
+class IncomingDatabaseCheck:
+    def __init__(self, source_db: str, db_version_log_path:str = "logs/db_version_log.json"):
+        self.source_db = source_db
+        self.db_version_log_path = db_version_log_path
+        self.logger = logging.getLogger(__name__)
+        
+    def _db_version_info(self):
+        "database version log info"
+        with open(self.db_version_log_path, encoding='utf-8') as db_version_logs:
+
+            try:
+                self.origional_db_version_info = json.loads(db_version_logs.readline().strip())
+                self.origional_db = self.origional_db_version_info["source"]
+                self.logger.info("origional_db_version_info:\n'%s'", self.origional_db_version_info)
+            except Exception as e:
+                self.logger.critical("couldn't get origional_db_version_info")
+            try:
+                self.previous_db_version_info = json.loads((deque(db_version_logs, maxlen=1)[0]).strip())
+                self.previous_db = self.previous_db_version_info["source"]
+                self.logger.info("previous_db_version_info:\n'%s'", self.previous_db_version_info)
+
+            except Exception as e:
+                self.logger.critical("couldn't get previous_db_version_info")
+                raise     
+    def has_expected_tables(self):
+        "makes sure the db is compatible to the pipeline"
+        self.logger.debug("Getting table names from database")
+        try:
+            source_db_table_names = tuple(sorted(get_table_names(self.source_db)))
+            self.logger.debug("tables in database '%s:\n %s'", self.source_db, source_db_table_names)
+        except Exception as e:
+            self.logger.critical("Failed to get tables from database'%s',\n'%s'", self.source_db, e)
+            raise
+        self._db_version_info()
+        valid_table_names = tuple(sorted(get_table_names(self.origional_db)))
+        if source_db_table_names == valid_table_names:
+            self.logger.debug("database has valid tables")
+            return True 
+        elif source_db_table_names != valid_table_names:
+            self.logger.debug("database doesnt have valid tables")
+            return False
+        else:
+            self.logger.debug("There was an issue comparing tables")
+            
+
+    def has_valid_schema(self):
+        "ensures schema of the incomeing db is compatible with the pipeline and is valid"
+        source_db_cademycode_students_schema = tuple(sorted(query_db(self.source_db, "PRAGMA table_info(cademycode_students)")["name"].to_list()))
+        self._db_version_info()
+        valid_cademycode_students_schema = tuple(sorted(query_db(self.origional_db, "PRAGMA table_info(cademycode_students)")["name"].to_list()))
+        
+        if source_db_cademycode_students_schema.sort() == valid_cademycode_students_schema.sort():
+            self.logger.debug("")
+            return True
+        else:
+            return False
+        
+    def compare_against_previous_db(self):
+        "Check the raw data from previous and current data base against eachother for chanegs "
+        self._db_version_info()
+        current_db = self.source_db
+        try:
+            row_changes = query_db(current_db, f"""
+            ATTACH DATABASE '{self.previous_db}' AS previous_db;
+            SELECT 
+                ( 
+                    SELECT COUNT(*) 
+                    FROM main.cademycode_students AS c
+                    WHERE NOT EXISTS (
+                        SELECT 1
+                        FROM previous_db.cademycode_students AS p
+                        WHERE p.uuid = c.uuid 
+                    ) 
+                ) as rows_added,
+                ( 
+                    SELECT COUNT(*) 
+                    FROM previous_db.cademycode_students AS p
+                    WHERE NOT EXISTS ( 
+                            SELECT 1
+                            FROM main.cademycode_students AS c
+                            WHERE p.uuid = c.uuid 
+                            )
+                ) AS rows_deleted;
+            """)
+            self.rows_added = int(row_changes["rows_added"].iloc[0])
+            self.rows_deleted = int(row_changes["rows_deleted"].iloc[0])
+
+            return self
+        except Exception as e:
+            raise 
+
+        
+
+
+    def log_current_version(self):
+        "logs the verison of the databsae"
+        #write to version log 
+        try:
+            current_db_version_info = {
+                    "version": self.previous_db_version_info()["version"] + 1,
+                    "captured at": dt.datetime.now(dt.timezone.utc).isoformat(),
+                    "source_db": self.source_db,
+                    "rows_added": self.rows_added,
+                    "rows_deleted": self.rows_deleted
+            }
+
+            with open(self.db_version_log_path, mode="a", encoding="utf-8") as db_version_logs:
+                db_version_logs.write(json.dumps(current_db_version_info) + "\n")
+
+        except Exception as e:
+            self.logger.debug(e)
+            raise
+
+    def run_check(self):
+        if self.has_expected_tables():
+            if self.has_valid_schema():
+                self.compare_against_previous_db()
+                if (self.rows_added >  0) or (self.rows_deleted > 0):
+                    self.logger.debug("%s rows_added and %s rows deleted from previous_db '%s'", self.rows_added, self.rows_deleted, self.previous_db)
+                    self.log_current_version()
+        else:
+            self.logger.info("Checks failed, cannnot run ETL pipeline on database '%s'", self.source_db)
+            
+
+
+
+
+# check if there is a database to update or not , if not rutrn a value to stipulate nothing to update
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.DEBUG, handlers=[logging.StreamHandler(sys.stdout)], force=True, format='%(lineno)d, %(message)s')
+    print(IncomingDatabaseCheck("data/raw/cademycode_updated.db").run_check())
+
+
