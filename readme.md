@@ -39,3 +39,6 @@ flowchart TD
    run_load -- Fail --> run_load_f(Log error, roll back, and abort)
    run_load -- Success --> end_process([End])
 ```
+---
+
+*Note: Parts of this README were drafted or edited with AI assistance and reviewed against the codebase.*
