@@ -16,7 +16,7 @@ class Extract:
         self.logger = logging.getLogger(__name__)
 
         
-    def return_raw_tables(self) -> dict[str, pd.DataFrame]:
+    def run_extraction(self) -> dict[str, pd.DataFrame]:
         """Extract data from databse tables"""
 
         self.raw_tables = {}
@@ -24,20 +24,13 @@ class Extract:
         try:
             for table_name in self.table_names:
                 self.raw_tables[table_name] = query_db(self.source_db, f'SELECT * FROM "{table_name}";')
-            self.logger.debug("Successfully extracted data from tables in source database '%s'", self.source_db)
-            return self
+            self.logger.debug("Extraction Complete\nSuccessfully extracted data from tables in source database '%s'", self.source_db)
+            return self.raw_tables
         except Exception as e:
             self.logger.critical("Failed to extract data from tables in source database '%s':\n    %s", self.source_db, e)
             raise
         
-    
-    def run_extraction(self) -> dict[str, pd.DataFrame]:
-        """Orchestration of Extract methods"""
-        self.logger.info("Extracting data from source database '%s'...", self.source_db)
-        self.return_raw_tables()
-        self.logger.info("Extraction Complete")
 
-        return self.raw_tables
 
 if __name__ == "__main__":
     logger = logging.getLogger(__name__)
