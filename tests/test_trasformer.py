@@ -25,8 +25,8 @@ class TestTransform(unittest.TestCase):
                 'current_career_path_id': ['1', '2', 'hss'],
                 'time_spent_hrs': ['140.3', '260', 'asleep'],
             }),
-            'cademycode_courses': DataFrame({
-                'careerpath_id': ['1', '2' ,'3'],
+            'cadehtnkmn[mn[mnnmynm  dcffffftjtujggggeucccdfk ll k k ]]: DataFrame({
+                'career_path_id': ['1', '2' ,'3'],
                 'career_path_name': ['data scientist', 'ux/ui designer', 'iOS developer'],
                 'hours_to_complete': ['20', '25', '30']
                 }),
@@ -40,9 +40,7 @@ class TestTransform(unittest.TestCase):
         self.transformer.cademycode_students = self.raw_tables['cademycode_students']
 
 
-    def tearDown(self):
-        del self
-########################################################TEST TABLE ISOLATION########################################################
+                                                                                            ########################################################TEST TABLE ISOLATION########################################################
     def test_isolate_tables_success(self):
         expected = self.raw_tables.keys()
         actual = self.transformer.isolate_tables()
@@ -110,8 +108,8 @@ class TestTransform(unittest.TestCase):
 
 ############################TEST [parse_contact_info]############################
     def test_parse_contact_info_success(self):
-        actual = self.transformer.cademycode_students
         self.transformer.parse_contact_info()
+        actual = self.transformer.cademycode_students
         expected_mailing_address = Series(["123 Main Street, Anywhere, Somewhere, 4567", "456 Elm Street, Springfield, IL, 62701", None], name='mailing_address')
         assert_series_equal(actual['mailing_address'], expected_mailing_address)
 
@@ -221,7 +219,7 @@ class TestTransform(unittest.TestCase):
         for failing_step_name, failing_mock in mocked_methods:
             with self.subTest(failing_step=failing_step_name):
                 for _, m in mocked_methods:
-                    m.reset_mokc()
+                    m.reset_mock()
                     m.return_value = MagicMock()
 
                 failing_mock.side_effect = Exception

@@ -2,6 +2,7 @@ from pipeline.db_utilities import query_db, get_table_names
 import logging
 import pandas as pd
 
+logger = logging.getLogger(__name__)
 
 
 class Extract:
@@ -13,21 +14,19 @@ class Extract:
         self.source_db = source_db
         self.table_names = get_table_names(source_db)
         self.raw_tables: dict[str, pd.DataFrame] = {}
-        self.logger = logging.getLogger(__name__)
-
         
     def run_extraction(self) -> dict[str, pd.DataFrame]:
         """Extract data from databse tables"""
 
         self.raw_tables = {}
-        self.logger.debug("Extracting data from tables in source database '%s' to dataframes...", self.source_db)
+        logger.debug("Extracting data from tables in source database '%s' to dataframes...", self.source_db)
         try:
             for table_name in self.table_names:
                 self.raw_tables[table_name] = query_db(self.source_db, f'SELECT * FROM "{table_name}";')
-            self.logger.debug("Extraction Complete\nSuccessfully extracted data from tables in source database '%s'", self.source_db)
+            logger.debug("Extraction Complete\nSuccessfully extracted data from tables in source database '%s'", self.source_db)
             return self.raw_tables
         except Exception as e:
-            self.logger.critical("Failed to extract data from tables in source database '%s':\n    %s", self.source_db, e)
+            logger.critical("Failed to extract data from tables in source database '%s':\n    %s", self.source_db, e)
             raise
         
 
@@ -38,4 +37,3 @@ if __name__ == "__main__":
     #quick test_run
     raw_tables = Extract("data/raw/cademycode.db").run_extraction()
     print(raw_tables)
-    

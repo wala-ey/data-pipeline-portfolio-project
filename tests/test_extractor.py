@@ -38,4 +38,4 @@ class TestExtract(unittest.TestCase):
 
     @patch("pipeline.extractor.query_db")
     def test_return_raw_tables_logs_error_message(self, mock_query_db):
-        pass
+        

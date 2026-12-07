@@ -2,29 +2,30 @@ from db_utilities import SQLite3DatabaseConnection, query_db
 import pandas as pd 
 import logging
 
+logger = logging.getLogger(__name__)
+
 class Load:
     """Load clean data onto new database and csv file"""
     def __init__(self, staged_tables: dict, target_db: str, csv_file_path: str):
         self.staged_tables = staged_tables
         self.target_db = target_db
         self.csv_file_path = csv_file_path
-        self.logger = logging.getLogger(__name__)
 
     def load_to_target_db(self):
         """Load cleaned dataframes to target data base"""
-        self.logger.debug("Loading clean dataframes to target database '%s'", self.target_db)
+        logger.debug("Loading clean dataframes to target database '%s'", self.target_db)
         try:
             with SQLite3DatabaseConnection(self.target_db) as conn:
                 for table_name, df in self.staged_tables.items():
                     df.to_sql(table_name, conn, if_exists='replace')
-            self.logger.debug("Successfully uploaded clean data to database '%s'", self.target_db)
+            logger.debug("Successfully uploaded clean data to database '%s'", self.target_db)
         except Exception as e:
-            self.logger.critical("Failed to upload clean data to databae '%s':\n    %s", self.target_db, e)
+            logger.critical("Failed to upload clean data to databae '%s':\n    %s", self.target_db, e)
             raise e
 
     def create_analytics_view(self):
         """Created a view of joined tables for CSV extraction an analytics"""
-        self.logger.debug("create analytics view in target database '%s'", self.target_db)
+        logger.debug("create analytics view in target database '%s'", self.target_db)
         query = """CREATE VIEW IF NOT EXISTS analytics_joined_cademycode_view AS
         SELECT 
             s.uuid,
@@ -50,24 +51,27 @@ class Load:
         """
         try:
             query_db(self.target_db ,query)
-            self.logger.debug("Successfully created analytics view in databse '%s'", self.target_db)
+            logger.debug("Successfully created analytics view in databse '%s'", self.target_db)
         except Exception as e:
-            self.logger.critical("Failed to create analytics view in target database '%s':\n    %s", self.target_db, e)
+            logger.critical("Failed to create analytics view in target database '%s':\n    %s", self.target_db, e)
             raise e
             
     def load_to_csv_file_path(self):
         """Load analytics view from target database onto csv file"""
-        self.logger.debug("Loading analytics view onto csv...")
+        logger.debug("Loading analytics view onto csv...")
         try:
             query_db(self.target_db, "SELECT * FROM analytics_joined_cademycode_view").to_csv(self.csv_file_path)
-            self.logger.debug("Successfully loaded analytics view from database '%s' to CSV file '%s'",self.target_db, self.csv_file_path)
+            logger.debug("Successfully loaded analytics view from database '%s' to CSV file '%s'",self.target_db, self.csv_file_path)
         except Exception as e:
-            self.logger.critical("Failed to load analytics view from database '%s' to CSV ile '%s':\n    %s", self.target_db, self.csv_file_path, e)
+            logger.critical("Failed to load analytics view from database '%s' to CSV ile '%s':\n    %s", self.target_db, self.csv_file_path, e)
             raise 
         
     def run_load(self):
-        self.logger.info("Loading Data to target...")
+        logger.info("Loading Data to target...")
         self.load_to_target_db()
         self.create_analytics_view()
         self.load_to_csv_file_path()
-        self.logger.info("Load complete")
+        logger.info("Load complete")
+
+if __name__ == "__main__":
+    pass

@@ -12,7 +12,7 @@ def setup_pipeline_log():
     pipeline_logger.addHandler(pipeline_handler)
 
     stream_handler = logging.StreamHandler(sys.stdout)
-    stream_handler.setLevel(logging.INFO)
+    stream_handler.setLevel(logging.WARNING)
     stream_handler_formatter = logging.Formatter("%(levelname)s, %(module)s:%(lineno)d, - %(message)s")
     stream_handler.setFormatter(stream_handler_formatter)
     pipeline_logger.addHandler(stream_handler)

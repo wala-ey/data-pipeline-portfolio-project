@@ -5,4 +5,4 @@ class TestSQLite3DatabaseConnection(unittest.TestCase):
     def __init__(self):
         self.contextmanager = SQLite3DatabaseConnection
         pass
-    
+            

@@ -6,7 +6,10 @@ class TestIncomingDatabaseCheck(unittest.TestCase):
     
     def test_version_num(self):
         def setUp(self):
-            pass
+            dummy_db_version_log = TemporaryFile()
+            dummy_db_version_log.write({"version": 0, "captured at": "2026-12-03T17:00:00Z", "source_db_path": "data/raw/cademycode.db", "rows_added": "N/A", "rows_deleted": "N/A"})
+            dummy_db = 
+            self.database_checker = IncomingDatabaseCheck(source_db=dummy_db,db_version_log_path=dummy_db_version_log)
 
         def test_has_expected_tables_success(self):
             pass
