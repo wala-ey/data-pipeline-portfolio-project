@@ -107,5 +107,5 @@ if __name__ == "__main__":
         tmp_path = Path(tmp_dir)
         tmp_target_db = tmp_path / "target_db.db"
         tmp_csv_file_path = tmp_path / "csv_file.csv"
-        Load(staged_tables=staged_tables, target_db=tmp_target_db.name, csv_file_path=tmp_csv_file_path.name).run_load()
+        Load(staged_tables=staged_tables, target_db=tmp_target_db, csv_file_path=tmp_csv_file_path).run_load()
   
