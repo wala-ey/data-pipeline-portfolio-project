@@ -1,11 +1,13 @@
+from pathlib import Path 
 from db_utilities import get_table_names, query_db, SQLite3DatabaseConnection
 import logging 
 from collections import deque 
-import tempfile
-from pandas import read_sql_query
+from tempfile import NamedTemporaryFile
+from pandas import read_sql_query, DataFrame
 import datetime as dt
 import json
 import sys
+import os
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +78,7 @@ class IncomingDatabaseCheck:
         try:
             with SQLite3DatabaseConnection(current_db) as conn:
                 cursor = conn.cursor()
-                cursor.execute(f"ATTACH DATABASE '{self.previous_db}' AS previous_db;")
+                cursor.execute("ATTACH DATABASE ? AS previous_db;",(self.previous_db,))
                 row_changes = read_sql_query("""
                                 SELECT 
                 ( 
@@ -143,17 +145,103 @@ class IncomingDatabaseCheck:
                     return None
             else:
                 logger.critical("database is invalid")
-                False
+                return False
         else:
             logger.info("Checks failed, cannnot run ETL pipeline on database '%s'", self.source_db)
-            
+            return False
 
 
 
 
-# check if there is a database to update or not , if not rutrn a value to stipulate nothing to update
+#Smoke test
 if __name__ == "__main__":
     logging.basicConfig(level=logging.DEBUG, handlers=[logging.StreamHandler(sys.stdout)], force=True, format='%(lineno)d, %(message)s')
-    print(IncomingDatabaseCheck("data/raw/cademycode_updated.db").run_check())
+    temp_source_db = NamedTemporaryFile(suffix=".db", delete=False)
+    temp_source_db.close()
+    temp_origional_db = NamedTemporaryFile(suffix=".db", delete=False)
+    temp_origional_db.close()
+    temp_db_version_logs = NamedTemporaryFile(mode='w', encoding='utf-8', suffix=".json", delete=False)
+    temp_db_version_logs.write(json.dumps({"version": 0, "captured at": "2026-12-03T17:00:00Z", "source_db_path":  temp_origional_db.name, "rows_added": 3, "rows_deleted": 0}) + "\n")
+    temp_db_version_logs.close()
+    try:
+        source_db_tables = {
+            'cademycode_students': DataFrame({
+                'uuid': [1,2,3,4],
+                'name': ['John Doe', 'Mary-Sue Smith', 'Jake the Snake', "Lighting McQueen"],
+                'dob': ['1999-01-01', '2000-12-30', 'i_wasn\'t_born_yesterday', '2006-09-05'],
+                'sex': ['Male', 'Female', 'Snake', 'Car'],
+                'contact_info': [
+                    '{"mailing_address":"123 Main Street, Anywhere, Somewhere, 4567","email":"john.doe@example.com"}',
+                    '{"mailing_address":"456 Elm Street, Springfield, IL, 62701","email":"sue@example.com"}',
+                    'The Amazon',
+                    '{"mailing_address":"Pisoton Cup Way, Radiator Springs, AZ 86001", "email":"kahow95@example.org"}'
+                    ],
+                'job_id': ['1','2','hss', 'Racer'],
+                'num_course_taken': ['1', '2', 'hss', '95'],
+                'current_career_path_id': ['1', '2', 'hss', '100'],
+                'time_spent_hrs': ['140.3', '260', 'asleep', '~=-o--o>'],
+            }),
+            'cademycode_jobs': DataFrame({
+                'career_path_id': ['1', '2' ,'3'],
+                'career_path_name': ['data scientist', 'ux/ui designer', 'iOS developer'],
+                'hours_to_complete': ['20', '25', '30']
+                }),
+            'cademycode_student_jobs': DataFrame({
+                'job_id': ['1', '2' ,'3'], 
+                'job_category': ['software engineer', 'financial services', 'creative'],
+                'avg_salary': ['65000', '70000', '60000']
+                })
+        }
+        origional_db_tables = {
+            'cademycode_students': DataFrame({
+                'uuid': [1,2,3],
+                'name': ['John Doe', 'Mary-Sue Smith', 'Jake the Snake'],
+                'dob': ['1999-01-01', '2000-12-30', 'i_wasn\'t_born_yesterday'],
+                'sex': ['Male', 'Female', 'Snake'],
+                'contact_info': [
+                    '{"mailing_address":"123 Main Street, Anywhere, Somewhere, 4567","email":"john.doe@example.com"}',
+                    '{"mailing_address":"456 Elm Street, Springfield, IL, 62701","email":"sue@example.com"}',
+                    'The Amazon'
+                    ],
+                'job_id': ['1','2','hss'],
+                'num_course_taken': ['1', '2', 'hss'],
+                'current_career_path_id': ['1', '2', 'hss'],
+                'time_spent_hrs': ['140.3', '260', 'asleep'],
+            }),
+            'cademycode_jobs': DataFrame({
+                'career_path_id': ['1', '2' ,'3'],
+                'career_path_name': ['data scientist', 'ux/ui designer', 'iOS developer'],
+                'hours_to_complete': ['20', '25', '30']
+                }),
+            'cademycode_student_jobs': DataFrame({
+                'job_id': ['1', '2' ,'3'], 
+                'job_category': ['software engineer', 'financial services', 'creative'],
+                'avg_salary': ['65000', '70000', '60000']
+                })
+        }
+        with SQLite3DatabaseConnection(temp_source_db.name) as conn:
+            for table_name, df in source_db_tables.items():
+                df.to_sql(table_name, conn, if_exists='replace', index=False)
 
+            for table_name in source_db_tables:
+                count = conn.execute(f"SELECT COUNT(*) FROM {table_name}").fetchone()[0]
+                logger.debug(f"{table_name}: {count} rows")
+
+        with SQLite3DatabaseConnection(temp_origional_db.name) as conn:
+            for table_name, df in origional_db_tables.items():
+                df.to_sql(table_name, conn, if_exists='replace', index=False)
+
+            for table_name in origional_db_tables:
+                count = conn.execute(f"SELECT COUNT(*) FROM {table_name}").fetchone()[0]
+                logger.debug(f"{table_name}: {count} rows")
+
+                
+        
+        IncomingDatabaseCheck(temp_source_db.name, temp_db_version_logs.name).run_check()
+
+    finally:
+        for temp_file in [temp_db_version_logs, temp_origional_db, temp_source_db]:
+            path = Path(temp_file.name)
+            if path.exists():
+                path.unlink()
 
