@@ -1,3 +1,4 @@
+from tempfile import NamedTemporaryFile
 import sqlite3 
 import logging
 from pandas import read_sql_query
@@ -98,10 +99,27 @@ def get_table_names(source_db: str):
 if __name__ == "__main__":
     logger = logging.getLogger(__name__)
     logging.basicConfig(level=logging.DEBUG)
-    with SQLite3DatabaseConnection("data/raw/cademycode.db") as conn:
-        cur = conn.cursor()
-        cur.execute("PRAGMA table_info(cademycode_students);")
-        print([row[1] for row in cur.fetchall()])
+    temp_source_db = NamedTemporaryFile(suffix=".db", delete=False)
+    temp_source_db.close()
+    try:
+        logger.debug("Quick Smoke Test...")
+        with SQLite3DatabaseConnection(temp_source_db.name) as connection:
+            cursor = connection.cursor()
+            cursor.execute("""CREATE TABLE toys (
+                                id INTEGER,
+                                name TEXT,
+                                price REAL,
+                                type TEXT)""")
+            
+        toy = query_db(temp_source_db.name, "INSERT INTO toys VALUES('1', 'teddy bear', 6.89, 'infants')")
+        table = get_table_names(temp_source_db.name)
 
+    except Exception as e:
+        logger.critical("FAILED Smoke Test %s", e)
+
+    finally:
+        path = Path(temp_source_db.name)
+        if path.exists():
+            path.unlink()
 
 
