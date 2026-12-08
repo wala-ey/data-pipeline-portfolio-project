@@ -1,6 +1,10 @@
-from pipeline.db_utilities import query_db, get_table_names
+from db_utilities import query_db, get_table_names, SQLite3DatabaseConnection
 import logging
 import pandas as pd
+from tempfile import NamedTemporaryFile
+from pathlib import Path
+
+
 
 logger = logging.getLogger(__name__)
 
@@ -32,8 +36,18 @@ class Extract:
 
 
 if __name__ == "__main__":
-    logger = logging.getLogger(__name__)
     logging.basicConfig(level=logging.DEBUG)
-    #quick test_run
-    raw_tables = Extract("data/raw/cademycode.db").run_extraction()
-    print(raw_tables)
+
+    temp_source_db = NamedTemporaryFile(suffix=".db", delete=False)
+    temp_source_db.close()
+    
+    try:
+        temp_source_db_tables = pd.DataFrame({"id": [1, 2, 3], "name":["Jack Smith", "Jill Long", "Bobby Turner"], "age":[34, 56, 17]})
+        with SQLite3DatabaseConnection(temp_source_db.name) as conn:
+            for table_name, df in temp_source_db_tables.items():
+                df.to_sql(table_name, conn, if_exists='replace', index=False)
+        Extract(temp_source_db.name).run_extraction()
+    finally:
+        path = Path(temp_source_db.name)
+        if path.exists():
+            path.unlink()
