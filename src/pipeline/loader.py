@@ -1,6 +1,9 @@
+from pathlib import Path
 from db_utilities import SQLite3DatabaseConnection, query_db
 import pandas as pd 
 import logging
+import datetime as dt
+from tempfile import TemporaryDirectory
 
 logger = logging.getLogger(__name__)
 
@@ -74,4 +77,35 @@ class Load:
         logger.info("Load complete")
 
 if __name__ == "__main__":
-    pass
+    logging.basicConfig(level=logging.DEBUG)
+    staged_tables = {
+        'cademycode_students': pd.DataFrame({
+            'uuid': [1,2,3],
+            'first_name': ['John Doe', 'Mary-Sue', 'Jake'],
+            'last_name': ['Doe', 'Smith', 'the Snake'],
+            'dob': [dt.datetime(year=1999, month=1, day=1), dt.datetime(year=2000, month=12, day=30), None],
+            'sex': ['Male', 'Female', 'Snake'],
+            'mailing_address': ["123 Main Street, Anywhere, Somewhere, 4567", "456 Elm Street, Springfield, IL, 62701", None],
+            'email': ["john.doe@example.com", "sue@example.com", None],
+            'job_id': [1, 2, None],
+            'num_course_taken': [1, 2, None],
+            'current_career_path_id': [1, 2, None],
+            'time_spent_mins': [8418, 15600, None]
+        }),
+        'cademycode_courses': pd.DataFrame({
+            'career_path_id': ['1', '2' ,'3'],
+            'career_path_name': ['data scientist', 'ux/ui designer', 'iOS developer'],
+            'hours_to_complete': ['20', '25', '30']
+            }),
+        'cademycode_student_jobs': pd.DataFrame({
+            'job_id': ['1', '2' ,'3'], 
+            'job_category': ['software engineer', 'financial services', 'creative'],
+            'avg_salary': ['65000', '70000', '60000']
+            })
+    }
+    with TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        tmp_target_db = tmp_path / "target_db.db"
+        tmp_csv_file_path = tmp_path / "csv_file.csv"
+        Load(staged_tables=staged_tables, target_db=tmp_target_db, csv_file_path=tmp_csv_file_path).run_load()
+  
