@@ -11,6 +11,7 @@ Raw educational data is inherently messy—containing string-formatted dates, mi
 - **JSON String Unpacking:** Dynamically flattens nested JSON `contact_info` strings into distinct, queryable DataFrame columns.
 - **Foreign Key Integrity Validation:** Cross-references student records against course and job reference tables, safely isolating and neutralizing orphaned IDs with `NA`.
 - **Structured Error Handling & Logging:** Implements comprehensive `try/except` blocks with custom error escalation and detailed debugging logs.
+- **Smoke Test** To see the codes impelmentation without needing a full fleged databsae.
 
 ## Technologies Used
 - **Python:** Core programming language.

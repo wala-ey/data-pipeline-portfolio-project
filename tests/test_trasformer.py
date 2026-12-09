@@ -1,5 +1,5 @@
 import unittest 
-from pipeline.transformer import Transform
+from src.pipeline.transformer import Transform
 from datetime import datetime
 from pandas import NA, DataFrame, Series
 from pandas.testing import assert_series_equal
@@ -25,7 +25,7 @@ class TestTransform(unittest.TestCase):
                 'current_career_path_id': ['1', '2', 'hss'],
                 'time_spent_hrs': ['140.3', '260', 'asleep'],
             }),
-            'cadehtnkmn[mn[mnnmynm  dcffffftjtujggggeucccdfk ll k k ]]: DataFrame({
+            'cademycode_jobs': DataFrame({
                 'career_path_id': ['1', '2' ,'3'],
                 'career_path_name': ['data scientist', 'ux/ui designer', 'iOS developer'],
                 'hours_to_complete': ['20', '25', '30']

@@ -1,2 +1,2 @@
-{"version": 0, "captured at": "2026-12-03T17:00:00Z", "source_db_path": "data/raw/cademycode.db", "rows_added": "N/A", "rows_deleted": "N/A"}
+{"version": 0, "captured at": "2026-12-03T17:00:00Z", "source_db_path": "data/raw/cademycode.db", "rows_added": 5000, "rows_deleted": 0}
 {"version": 1, "captured at": "2026-12-05T17:49:27.435145+00:00", "source_db_path": "data/raw/cademycode_updated.db", "rows_added": 1000, "rows_deleted": 0}

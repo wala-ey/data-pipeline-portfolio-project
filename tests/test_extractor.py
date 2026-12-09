@@ -1,6 +1,6 @@
 from pathlib import Path
 import unittest
-from pipeline.extractor import Extract
+from src.pipeline.extractor import Extract
 from pandas import DataFrame, Series
 from pandas.testing import assert_frame_equal
 from unittest.mock import Mock, patch, MagicMock
@@ -38,4 +38,4 @@ class TestExtract(unittest.TestCase):
 
     @patch("pipeline.extractor.query_db")
     def test_return_raw_tables_logs_error_message(self, mock_query_db):
-        
+        pass

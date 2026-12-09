@@ -2,7 +2,7 @@ import unittest
 from tempfile import TemporaryFile
 from datetime import datetime
 from pandas import DataFrame, csv
-from pipeline.loader import Load
+from src.pipeline.loader import Load
 
 class TestLoad(unittest.TestCase):
     def setUp(self):
@@ -21,7 +21,7 @@ class TestLoad(unittest.TestCase):
                 'time_spent_mins': [8418, 15600, None]
             }),
             'cademycode_courses': DataFrame({
-                'careerpath_id': ['1', '2' ,'3'],
+                'career_path_id': ['1', '2' ,'3'],
                 'career_path_name': ['data scientist', 'ux/ui designer', 'iOS developer'],
                 'hours_to_complete': ['20', '25', '30']
                 }),

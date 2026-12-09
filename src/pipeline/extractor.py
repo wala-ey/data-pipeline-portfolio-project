@@ -1,4 +1,4 @@
-from db_utilities import query_db, get_table_names, SQLite3DatabaseConnection
+from src.pipeline.db_utilities import query_db, get_table_names, SQLite3DatabaseConnection
 import logging
 import pandas as pd
 from tempfile import NamedTemporaryFile

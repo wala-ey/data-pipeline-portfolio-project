@@ -1,5 +1,5 @@
 from pathlib import Path 
-from db_utilities import get_table_names, query_db, SQLite3DatabaseConnection
+from src.pipeline.db_utilities import get_table_names, query_db, SQLite3DatabaseConnection
 import logging 
 from collections import deque 
 from tempfile import NamedTemporaryFile
@@ -15,14 +15,22 @@ class IncomingDatabaseCheck:
     def __init__(self, source_db: str, db_version_log_path:str = "logs/db_version_log.json"):
         self.source_db = source_db
         self.db_version_log_path = db_version_log_path
+        self.origional_db_version_info = None
+        self.previous_db_version_info = None
         
-    def _db_version_info(self):
+    def db_version_info(self):
         "database version log info"
         with open(self.db_version_log_path, encoding='utf-8') as db_version_logs:
             try:
-                self.origional_db_version_info = json.loads(db_version_logs.readline().strip())
+                raw_line = db_version_logs.readline().strip()
+                if raw_line == "":
+                    return "first_run"
+                else:
+                    self.origional_db_version_info = json.loads(raw_line)
+
                 self.origional_db = self.origional_db_version_info["source_db_path"]
                 logger.info("origional_db_version_info:\n'%s'", self.origional_db_version_info)
+
             except Exception as e:
                 logger.critical("couldn't get origional_db_version_info \n'%s'", e)
             try:
@@ -34,7 +42,8 @@ class IncomingDatabaseCheck:
             except Exception as e:
                 logger.critical("couldn't get previous_db_version_info \n'%s'", e)
                 raise     
-
+        return self
+    
     def has_expected_tables(self):
         "makes sure the db is compatible to the pipeline"
         logger.debug("Getting table names from database")
@@ -42,7 +51,6 @@ class IncomingDatabaseCheck:
             source_db_table_names = tuple(sorted(get_table_names(self.source_db)))
             logger.debug("tables in database '%s:\n %s'", self.source_db, source_db_table_names)
             try:
-                self._db_version_info()
                 valid_table_names = tuple(sorted(get_table_names(self.origional_db)))
                 if source_db_table_names == valid_table_names:
                     logger.debug("database has valid tables")
@@ -52,7 +60,7 @@ class IncomingDatabaseCheck:
                     return False
             except Exception as e:
                 logger.critical("Failed to compare tables in '%s' to valid tables\n%s", self.source_db, e)
-                
+                raise
         except Exception as e:
             logger.critical("Failed to get tables from database: '%s'\n%s", self.source_db, e)
             raise
@@ -62,7 +70,6 @@ class IncomingDatabaseCheck:
         "Ensures schema of the incomeing db is compatible with the pipeline and is valid"
 
         source_db_cademycode_students_schema = tuple(sorted(query_db(self.source_db, "PRAGMA table_info(cademycode_students)")["name"].to_list()))
-        self._db_version_info()
         valid_cademycode_students_schema = tuple(sorted(query_db(self.origional_db, "PRAGMA table_info(cademycode_students)")["name"].to_list()))
         
         if source_db_cademycode_students_schema == valid_cademycode_students_schema:
@@ -73,7 +80,6 @@ class IncomingDatabaseCheck:
         
     def compare_against_previous_db(self):
         "Check the raw data from previous and current data base against eachother for chanegs "
-        self._db_version_info()
         current_db = self.source_db
         try:
             with SQLite3DatabaseConnection(current_db) as conn:
@@ -131,24 +137,33 @@ class IncomingDatabaseCheck:
             logger.debug(e)
             raise
 
-    def run_check(self):
-        if self.has_expected_tables():
-            if self.has_compatible_schema():
-                self.compare_against_previous_db()
-                if (self.rows_added >  0) or (self.rows_deleted > 0):
-                    logger.debug("%s rows_added and %s rows deleted from previous_db '%s'", self.rows_added, self.rows_deleted, self.previous_db)
-                    self.log_current_version()
-                    logger.info("Database is Valid and updatied, requiring ETL.")
-                    return True
-                if self.rows_added == 0 and self.rows_deleted == 0:
-                    logger.info("Database is valid, but there are no updates")
-                    return None
-            else:
-                logger.critical("database is invalid")
-                return False
+    def run_checks(self):
+        if self.db_version_info() == "first_run":
+            self.previous_db_version_info = {"version": -1}
+            self.rows_added = int(query_db(self.source_db,"SELECT COUNT(*) as rows_added FROM cademycode_students;")["rows_added"].iloc[0])
+            self.rows_deleted = 0
+            self.log_current_version()
+            logger.info("Baseline database detected (initial ETL run); recording as original version and proceeding with ETL.")
+            return True
         else:
-            logger.info("Checks failed, cannnot run ETL pipeline on database '%s'", self.source_db)
-            return False
+            self.db_version_info() #to get the origional_db_version_info
+            if self.has_expected_tables():
+                if self.has_compatible_schema():
+                    self.compare_against_previous_db()
+                    if (self.rows_added >  0) or (self.rows_deleted > 0):
+                        logger.debug("%s rows_added and %s rows deleted from previous_db '%s'", self.rows_added, self.rows_deleted, self.previous_db)
+                        self.log_current_version()
+                        logger.info("Database is Valid and updated, requiring ETL.")
+                        return True
+                    if self.rows_added == 0 and self.rows_deleted == 0:
+                        logger.info("Database is valid, but there are no updates, no ETL required")
+                        return None
+                else:
+                    logger.critical("Database has invalid schema, cannot proceed with ETL")
+                    return False
+            else:
+                logger.info("Checks failed, cannnot run ETL pipeline on database '%s'", self.source_db)
+                return False
 
 
 
@@ -237,7 +252,7 @@ if __name__ == "__main__":
 
                 
         
-        IncomingDatabaseCheck(temp_source_db.name, temp_db_version_logs.name).run_check()
+        IncomingDatabaseCheck(temp_source_db.name, temp_db_version_logs.name).run_checks()
 
     finally:
         for temp_file in [temp_db_version_logs, temp_origional_db, temp_source_db]:

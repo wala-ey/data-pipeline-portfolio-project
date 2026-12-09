@@ -3,5 +3,13 @@ requires = ["setuptools>61.0"]
 build-backend = "setuptools.build.meta"
 
 [project]
-name = "pipeline"
+name = "data-pipeline-portfolio-project"
 version = "0.1.0"
+description = "An ETL data pipeline portfolio project"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "requests>=2.32.0",
+    "pandas>=2.2.0",
+    "python-dotenv>=1.0.0",
+]
