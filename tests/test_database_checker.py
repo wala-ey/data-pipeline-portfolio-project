@@ -6,6 +6,7 @@ from src.pipeline.database_checker import IncomingDatabaseCheck
 import json
 from src.pipeline.db_utilities import SQLite3DatabaseConnection
 from pandas import DataFrame
+import datetime as dt 
 
 class TestIncomingDatabaseCheck(unittest.TestCase):
 
@@ -18,7 +19,7 @@ class TestIncomingDatabaseCheck(unittest.TestCase):
         self.source_db_w_update = str(tmp_path / "source_db_w_update.db")
         self.source_db_invalid = str(tmp_path / "source_db_invalid.db")
         self.db_version_logs = tmp_path / "db_version_logs.json"
-
+        self.db_version_logs.touch()
         origional_db_data = {
         'cademycode_students': DataFrame({
             'uuid': [1,2,3],
@@ -155,7 +156,7 @@ class TestIncomingDatabaseCheck(unittest.TestCase):
         #Test case: no_updates
         self.call_on_origional_db.origional_db = self.origional_db
         outcome_no_update = self.call_on_origional_db.has_expected_tables() 
-        self.assertIsNone(outcome_no_update)
+        self.assertTrue(outcome_no_update)
 
         #Test case: updates
         self.call_on_updated_db.origional_db = self.origional_db
@@ -168,14 +169,23 @@ class TestIncomingDatabaseCheck(unittest.TestCase):
         self.assertFalse(outcome_w_invalid_db)
 
     def test_has_expected_tables_exception_handling(self):
-        pass
+        with self.assertRaises(Exception):
+            self.call_on_origional_db.has_expected_tables()
 
     def test_has_expected_tables_logs_error_message(self):
         pass
 ############################################################TEST: has_compatible_schema()#############################################################
 
     def test_has_compatible_schema_succes(self):
-        pass
+        #Test case - has compatilbe schema:
+        self.call_on_origional_db.origional_db = self.origional_db
+        outcome_w_compatible_schema = self.call_on_origional_db.has_compatible_schema()
+        self.assertTrue(outcome_w_compatible_schema)
+
+        #Test case - incompatible schema:
+        self.call_on_invalid_db.origional_db = self.origional_db
+        outcome_w_incompatible_schema = self.call_on_invalid_db.has_compatible_schema()
+        self.assertFalse(outcome_w_incompatible_schema)
 
     def test_has_compatible_schema_exception_handling(self):
         pass
@@ -186,13 +196,17 @@ class TestIncomingDatabaseCheck(unittest.TestCase):
 ############################################################TEST: compare_against_previous_db()#############################################################
 
     def test_compare_against_previous_db_none_success(self):
-        pass
+        #Test case - no updates:
+        self.call_on_origional_db.previous_db = self.origional_db
+        outcome_w_no_updates = self.call_on_origional_db.compare_against_previous_db()
+        self.assertEqual(outcome_w_no_updates.rows_added, 0)
+        self.assertEqual(outcome_w_no_updates.rows_deleted, 0)
 
-    def test_compare_against_previous_db_true_success(self):
-        pass
-
-    def test_compare_against_previous_db_false_success(self):
-        pass
+        #Test case - updates:
+        self.call_on_updated_db.previous_db = self.origional_db
+        outcome_w_updates = self.call_on_updated_db.compare_against_previous_db()
+        self.assertEqual(outcome_w_updates.rows_added, 1)
+        self.assertEqual(outcome_w_updates.rows_deleted, 0)
 
     def test_compare_against_previous_db_exception_handling(self):
         pass
@@ -200,9 +214,23 @@ class TestIncomingDatabaseCheck(unittest.TestCase):
     def test_compare_against_previous_db_logs_error_message(self):
         pass
 ############################################################TEST: log_current_version()#############################################################
+    @patch("src.pipeline.database_checker.dt.datetime", wraps=dt.datetime)
+    def test_log_current_version_success(self, mock_datetime):
+        fixed_dt_now = dt.datetime(2026, 12, 9, 19, 50, tzinfo=dt.timezone.utc)
+        mock_datetime.now.return_value = fixed_dt_now
+        with open(self.db_version_logs, 'w') as f:
+            f.write(json.dumps({"version": 0, "captured at": "2026-12-03T17:00:00Z", "source_db_path": self.origional_db, "rows_added": 3, "rows_deleted": 0})+"\n")
+        self.call_on_updated_db.previous_db_version_info = {"version": 0}
+        self.call_on_updated_db.rows_added = 1
+        self.call_on_updated_db.rows_deleted = 0
+        self.call_on_updated_db.log_current_version() 
 
-    def test_log_current_version_success(self):
-        pass
+        expected_db_version_log = {"version": 1, "captured at": fixed_dt_now.isoformat(), "source_db_path": self.source_db_w_update, "rows_added": 1, "rows_deleted": 0}
+        with open(self.db_version_logs, "r") as f:
+            db_version_logs = [line.strip() for line in f if line.strip() ]
+            outcome_db_version_log = json.loads(db_version_logs[-1])
+
+        self.assertEqual(expected_db_version_log, outcome_db_version_log)
 
     def test_log_current_version_exception_handling(self):
         pass
@@ -210,15 +238,40 @@ class TestIncomingDatabaseCheck(unittest.TestCase):
     def test_log_current_version_logs_error_message(self):
         pass
 ############################################################TEST: run_checks()#############################################################
+    @patch(IncomingDatabaseCheck,"query_db")
+    @patch(IncomingDatabaseCheck, "log_current_version")
+    @patch(IncomingDatabaseCheck,"db_version_info")
+    def test_run_checks_first_run_success(self, mock_db_versin_info, mock_log_current_version, mock_query_db):
+        mock_db_versin_info.return_value = "first_run"
+        mock_query_db.return_value = DataFrame({"rows_added": 3, "rows_deleted": 0})
 
-    def test_run_checks_success(self):
+        self.
+
+#    def test_run_checks_first_run_exception_handling(self):
+#        pass
+
+    def test_run_checks_has_expected_tables_is_not_true_success(self):
         pass
 
-    def test_run_checks_exception_handling(self):
+
+#    def test_run_checks_has_expected_tables_is_not_true_exception_handling(self):
+#        pass
+
+    def test_run_checks_has_expected_tables_true_success(self):
         pass
 
+#    def test_run_checks_has_expected_tables_is_not_true_exception_handling(self):
+#        pass
 
-    def test_run_checks_exception_handling(self):
+    def test_run_checks_has_compatible_schema_is_not_true_success(self):
         pass
 
+#    def test_run_checks_has_compatible_schema_is_not_true_exception_handling(self):
+#        pass
 
+    def 
+    def test_run_checks_if_no_updates_success(self):
+        pass
+
+    def test_run_checks_updates_success(self):
+        pass

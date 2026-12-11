@@ -33,6 +33,7 @@ class IncomingDatabaseCheck:
 
             except Exception as e:
                 logger.critical("couldn't get origional_db_version_info \n'%s'", e)
+                raise
             try:
                 db_version_logs.seek(0)
                 self.previous_db_version_info = json.loads(deque((line.strip() for line in db_version_logs if line.strip()), maxlen=1)[0])
@@ -77,7 +78,7 @@ class IncomingDatabaseCheck:
             return True
         else:
             return False
-        
+
     def compare_against_previous_db(self):
         "Check the raw data from previous and current data base against eachother for chanegs "
         current_db = self.source_db
@@ -138,34 +139,36 @@ class IncomingDatabaseCheck:
             raise
 
     def run_checks(self):
-        if self.db_version_info() == "first_run":
+        db_version_state = self.db_version_info()
+    
+        if db_version_state == "first_run":
             self.previous_db_version_info = {"version": -1}
             self.rows_added = int(query_db(self.source_db,"SELECT COUNT(*) as rows_added FROM cademycode_students;")["rows_added"].iloc[0])
             self.rows_deleted = 0
             self.log_current_version()
             logger.info("Baseline database detected (initial ETL run); recording as original version and proceeding with ETL.")
             return True
-        else:
-            self.db_version_info() #to get the origional_db_version_info
-            if self.has_expected_tables():
-                if self.has_compatible_schema():
-                    self.compare_against_previous_db()
-                    if (self.rows_added >  0) or (self.rows_deleted > 0):
-                        logger.debug("%s rows_added and %s rows deleted from previous_db '%s'", self.rows_added, self.rows_deleted, self.previous_db)
-                        self.log_current_version()
-                        logger.info("Database is Valid and updated, requiring ETL.")
-                        return True
-                    if self.rows_added == 0 and self.rows_deleted == 0:
-                        logger.info("Database is valid, but there are no updates, no ETL required")
-                        return None
-                else:
-                    logger.critical("Database has invalid schema, cannot proceed with ETL")
-                    return False
-            else:
-                logger.info("Checks failed, cannnot run ETL pipeline on database '%s'", self.source_db)
-                return False
 
+        if self.has_expected_tables() is not True:
+            logger.info("Check FAILED: '%s' has incompatible tables, can't run ETL", self.source_db)
+            return False
+        
+        if self.has_compatible_schema() is not True:
+            logger.critical("Check FAILED: '%s' tables have invalid schema, can't run ETL", self.source_db)
+            return False
 
+        self.compare_against_previous_db()
+
+        if self.rows_added == 0 and self.rows_deleted == 0:
+            logger.info("'%s' is valid but has no updates, no ETL required", self.source_db)
+            return None
+
+        self.log_current_version()
+        logger.info("rows added: %s \nrows_deleted: %s \n to previous databse - '%s' \nrunning ETL on updated database - '%s'", self.rows_added, self.rows_deleted, self.previous_db, self.source_db)
+        return True
+     
+
+        
 
 
 #Smoke test
