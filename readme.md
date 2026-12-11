@@ -1,5 +1,7 @@
 # Cademycode ETL Pipeline
 
+**Project Status: Active Developement (Work in Progress)**
+
 ## Description
 Python-based Extract, Transform, Load (ETL) pipeline designed to ingest, clean, normalize, and validate raw educational data. 
 
