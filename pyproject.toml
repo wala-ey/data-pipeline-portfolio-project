@@ -1,15 +1,12 @@
 [build-system]
-requires = ["setuptools>61.0"]
-build-backend = "setuptools.build.meta"
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
 
 [project]
-name = "data-pipeline-portfolio-project"
+name = "pipeline"
 version = "0.1.0"
-description = "An ETL data pipeline portfolio project"
-readme = "README.md"
-requires-python = ">=3.11"
-dependencies = [
-    "requests>=2.32.0",
-    "pandas>=2.2.0",
-    "python-dotenv>=1.0.0",
-]
+description = "ETL pipeline and validation checks"
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+where = ["src"]

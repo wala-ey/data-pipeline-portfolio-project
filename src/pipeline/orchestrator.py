@@ -1,13 +1,13 @@
 import logging
-import logger_config 
-from src.pipeline.extractor import Extract
-from src.pipeline.transformer import Transform
-from src.pipeline.loader import Load
-from database_checker import IncomingDatabaseCheck
+from . import logger_config 
+from .extractor import Extract
+from .transformer import Transform
+from .loader import Load
+from .database_checker import IncomingDatabaseCheck
 from tempfile import TemporaryDirectory
 import pandas as pd
 import json
-from src.pipeline.db_utilities import SQLite3DatabaseConnection
+from .db_utilities import SQLite3DatabaseConnection
 from pathlib import Path
 logger = logging.getLogger(__name__)
 

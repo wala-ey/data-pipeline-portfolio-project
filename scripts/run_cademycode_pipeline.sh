@@ -1,12 +1,14 @@
 #!/bin/bash
-echo "Running ETL pipeline, setting up tests"
+echo "Setting up tests..."
 
 if python -m unittest tests/
     then 
+        echo "Running ETL pipeline"
         python src/pipeline/orchestrator
-
+        echo "Analytics Database updated, CSV file updated"
+else:
+    echo "Something went wrong"
         
-else
- #do nothing
+
 
 

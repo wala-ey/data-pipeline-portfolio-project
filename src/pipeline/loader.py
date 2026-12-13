@@ -1,5 +1,5 @@
 from pathlib import Path
-from src.pipeline.db_utilities import SQLite3DatabaseConnection, query_db
+from .db_utilities import SQLite3DatabaseConnection, query_db
 import pandas as pd 
 import logging
 import datetime as dt

@@ -1,5 +1,5 @@
 from pathlib import Path 
-from src.pipeline.db_utilities import get_table_names, query_db, SQLite3DatabaseConnection
+from .db_utilities import get_table_names, query_db, SQLite3DatabaseConnection
 import logging 
 from collections import deque 
 from tempfile import NamedTemporaryFile
