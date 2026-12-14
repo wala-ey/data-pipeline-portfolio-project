@@ -223,7 +223,7 @@ class IncomingDatabaseCheck:
             return False
         
         if self.has_compatible_schema() is not True:
-            logger.critical("Check FAILED: '%s' tables have invalid schema, can't run ETL", self.source_db)
+            logger.info("Check FAILED: '%s' tables have invalid schema, can't run ETL", self.source_db)
             return False
 
         self.compare_against_previous_db()
