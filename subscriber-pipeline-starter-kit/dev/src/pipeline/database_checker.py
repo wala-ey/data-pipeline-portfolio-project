@@ -1,4 +1,4 @@
-from pathlib import Path 
+from pathlib import Path
 from .db_utilities import get_table_names, query_db, SQLite3DatabaseConnection
 import logging 
 from collections import deque 
@@ -11,7 +11,26 @@ import sys
 logger = logging.getLogger(__name__)
 
 class IncomingDatabaseCheck:
+    """Validate an incoming SQLite database against recorded version history.
+
+    Attributes:
+        source_db (str): Path to the incoming database being checked.
+        db_version_log_path (str): Path to the JSON-lines database version log file.
+        original_db (str | None): Path to the initial baseline database recorded in the log.
+        previous_db (str | None): Path to the most recent recorded database version.
+        previous_db_version_info (dict | None): Metadata entry for the most recent
+            recorded database version.
+        rows_added (int): Number of rows added relative to ``previous_db``, set during comparison or first run.
+        rows_deleted (int): Number of rows deleted relative to ``previous_db``, set during comparison or first run.
+    """
+
     def __init__(self, source_db: str, db_version_log_path:str = "logs/db_version_log.json"):
+        """Initialize the validator with source database and version log paths.
+
+        Args:
+            source_db (str): Path to the incoming database to check.
+            db_version_log_path (str): Path to the database version log file.
+        """
         self.source_db = source_db
         self.db_version_log_path = db_version_log_path
         self.original_db = None
@@ -19,15 +38,10 @@ class IncomingDatabaseCheck:
         self.previous_db_version_info = None
     def db_version_info(self) -> str | None:
         """Load database version paths from the version log file.
-        Attributes:
-            db_version_log_path (str): Path to the database version logs JSON file.
-            original_db (str): Path to the initial database recorded in the log.
-            previous_db (str): Path to the most recent database recorded in the log.
-        
+
         Returns:
-            str | None: ``"first_run"`` if the log file has no entries, otherwise
-                ``None`` after updating ``original_db`` and ``previous_db``. 
-        
+            str | None: ``"first_run"`` if the log file is empty, otherwise ``None``.
+
         Raises:
             FileNotFoundError: If ``db_version_log_path`` does not exist.
             json.JSONDecodeError: If a log entry is not valid JSON.
@@ -61,13 +75,10 @@ class IncomingDatabaseCheck:
 
     
     def has_expected_tables(self) -> bool:
-        """Ensure the database is compatible with the ETL pipeline
-        Attributes:
-            original_db (str): Path to the origional database.
-            previous_db (str): Path to the last last recored database version. 
-       
+        """Check whether the incoming database has the same table names as the original database.
+
         Returns:
-            bool: ``True`` if the incoming databse has compatible tables and ``False`` if not.  
+            bool: ``True`` if table names match ``original_db``, otherwise ``False``.
         """
         logger.debug("Getting table names from database")
         source_db_table_names = tuple(sorted(get_table_names(self.source_db)))
@@ -85,13 +96,10 @@ class IncomingDatabaseCheck:
                  
 
     def has_compatible_schema(self) -> bool:
-        """Ensures schema of the incoming database is compatible with the pipeline and is valid
-        Attributes:
-            original_db (str): Path to the origional database.
-            previous_db (str): Path to the last last recored database version.  
+        """Check whether ``cademycode_students`` columns match the original database.
 
         Returns:
-            bool: ``True`` if the schema of the incoming database is valid, otherwise ``False`` is not 
+            bool: ``True`` if column names match ``original_db``, otherwise ``False``.
         """
 
         source_db_cademycode_students_schema = tuple(sorted(query_db(self.source_db, "PRAGMA table_info(cademycode_students)")["name"].to_list()))
@@ -104,14 +112,7 @@ class IncomingDatabaseCheck:
             return False
 
     def compare_against_previous_db(self) -> None:
-        """Checks the raw data from previous and incoming data base against each other for changes
-    
-        Attributes:
-            previous_db (str): Path to the last last recored database version.  
-            source_db (str): Path to the incomig database.
-            rows_added (int): The number of rows added to the database.
-            rows_deleted (int): The number of rows deleted from the database.
-        """
+        """Count added and deleted rows in ``cademycode_students`` versus the previous database."""
         incoming_db = self.source_db
         with SQLite3DatabaseConnection(incoming_db) as conn:
             cursor = conn.cursor()
@@ -143,18 +144,12 @@ class IncomingDatabaseCheck:
         self.rows_deleted = int(row_changes["rows_deleted"].iloc[0])
 
     def log_incoming_db_version(self):
-        """logs the verison of the databsae
-        
-        Attributes:
-            previous_db_version_info (dict[str, Any]):Metadata entry containing version (str), captured_at (str), and source_path (str).
-            source_db (str): Path to the incoming database being validated.
-            rows_added (int): The number of rows added relative to previous database.
-            rows_deleted (int): The number of rows deleted relative to previous database.
+        """Append a new version entry for the incoming database to the version log file.
 
-        Raises:            
+        Raises:
             KeyError: If ``"version"`` is missing from ``previous_db_version_info``.
-            TypeError: If ``previous_db_version_info["version"]`` cannot be incremented or a field cannot be serialized to JSON.
-            OSError: If the version log file cannot be opened or written to.
+            TypeError: If version incrementing or JSON serialization fails.
+            OSError: If opening or writing to ``db_version_log_path`` fails.
         """
         #write to version log 
         try:
@@ -181,32 +176,18 @@ class IncomingDatabaseCheck:
             raise
 
     def run_checks(self) -> bool | None:
-        """Run database validation, version comparison and version loggin checks.
-
-        Attributes:
-            source_db (str): Path ot the most recent databse being validated.
-            previous_db (str): Path to the most recent recorded database version.
-            previous_db_version_info (dict[str, Any]: Metadata entry for the
-                previous database version, set to ``{"version": -1}`` on a first run.
-            rows_added (int): The number of rows added relative to previous database.
-            rows_deleted (int): The number of rows deleted relative to previous database.
+        """Run validation, version comparison, and version logging for the incoming database.
 
         Returns:
-            bool | None:``True`` if the database is valid and ETL should run
-                (including initial baseline runs), ``False`` if table or schema
-                checks fail, or ``None`` if valid with no row changes.
-        
+            bool | None: ``True`` if ETL should run (including baseline first run),
+                ``False`` if table or schema checks fail, or ``None`` if no row changes occurred.
+
         Raises:
-                FileNotFoundError: Propagated from ``db_version_info`` if the
-                    version log file is missing.
-                json.JSONDecodeError: Propagated from ``db_version_info`` if a log
-                    entry contains malformed JSON.
-                KeyError: Propagated from ``db_version_info`` if an expected key
-                    is missing from a log entry.
-                TypeError: Propagated from ``log_incoming_db_version`` if version
-                    incrementing or JSON serialization fails.
-                OSError: Propagated from ``log_incoming_db_version`` if writing
-                    to the version log file fails.
+            FileNotFoundError: Propagated from ``db_version_info`` if the log file is missing.
+            json.JSONDecodeError: Propagated from ``db_version_info`` if a log entry is invalid JSON.
+            KeyError: Propagated from ``db_version_info`` or ``log_incoming_db_version`` if a required key is missing.
+            TypeError: Propagated from ``log_incoming_db_version`` if version incrementing or serialization fails.
+            OSError: Propagated from ``log_incoming_db_version`` if writing to the log file fails.
         """
         db_version_state = self.db_version_info()
     
@@ -331,4 +312,3 @@ class IncomingDatabaseCheck:
 #             path = Path(temp_file.name)
 #             if path.exists():
 #                 path.unlink()
-
