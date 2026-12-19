@@ -148,30 +148,41 @@ class TestIncomingDatabaseCheck(unittest.TestCase):
         self.call_on_invalid_schema_db = IncomingDatabaseCheck(source_db=self.source_db_invalid_schema, db_version_log_path=self.db_version_logs)
  
 ############################################################TEST: db_version_info()#############################################################
-    def test_db_version_info_success(self):
+    def test_db_version_info_first_run_success(self):
         #Test case - first run(the logs are empty)
         outcome_first_run = self.call_on_original_db.db_version_info()
         self.assertEqual(outcome_first_run, "first_run")
 
         #Test case - second run (there is only one log):
-
-        expected_original_db_verison_info = {"version": 0, "captured at": "2026-12-03T17:00:00Z", "source_db_path": self.original_db, "rows_added": 3, "rows_deleted": 0}
+    def test_db_version_info_second_run_success(self):
+        expected_original_db_version_info = {"version": 0, "captured at": "2026-12-03T17:00:00Z", "source_db_path": self.original_db, "rows_added": 3, "rows_deleted": 0}
         with open(Path(self.db_version_logs), 'w') as log_file:
-            log_file.write(json.dumps(expected_original_db_verison_info) + "\n")
-        actual_original_db_info_2nd_run = self.call_on_updated_db.db_version_info().original_db_version_info
-        self.assertEqual(expected_original_db_verison_info, actual_original_db_info_2nd_run)
-        actual_previous_db_info_2nd_run = self.call_on_updated_db.db_version_info().previous_db_version_info
-        self.assertEqual(actual_original_db_info_2nd_run, actual_previous_db_info_2nd_run)
+                    log_file.write(json.dumps(expected_original_db_version_info) + "\n")
+
+        self.call_on_updated_db.db_version_info()
+
+        expected_original_db = self.original_db
+        actual_original_db = self.call_on_updated_db.original_db
+        
+        self.assertEqual(expected_original_db, actual_original_db)
+        
+        actual_previous_db_info = self.call_on_updated_db.previous_db_version_info
+        self.assertEqual(expected_original_db_version_info, actual_previous_db_info)
 
         #Test case - nth run (there are two or more logs):
-
-        expected_previous_db_verison_info = {"version": 1, "captured at": "2026-12-03T17:00:00Z", "source_db_path": self.source_db_w_update, "rows_added": 1, "rows_deleted": 0}
+    def test_db_version_info_nth_run_success(self):
+        expected_original_db_version_info = {"version": 0, "captured at": "2026-12-03T17:00:00Z", "source_db_path": self.original_db, "rows_added": 3, "rows_deleted": 0}      
+        expected_previous_db_version_info = {"version": 1, "captured at": "2026-12-03T17:00:00Z", "source_db_path": self.source_db_w_update, "rows_added": 1, "rows_deleted": 0}
         with open(Path(self.db_version_logs), 'a') as log_file:
-            log_file.write(json.dumps(expected_previous_db_verison_info) + "\n")
-        actual_original_db_info_nth_run = self.call_on_original_db.db_version_info().original_db_version_info
-        actual_previous_db_info_nth_run = self.call_on_original_db.db_version_info().previous_db_version_info
-        self.assertEqual(expected_original_db_verison_info, actual_original_db_info_nth_run)
-        self.assertEqual(expected_previous_db_verison_info, actual_previous_db_info_nth_run)
+            log_file.write(json.dumps(expected_original_db_version_info) + "\n")
+            log_file.write(json.dumps(expected_previous_db_version_info) + "\n")
+        
+        self.call_on_original_db.db_version_info()
+
+        actual_original_db = self.call_on_original_db.original_db
+        actual_previous_db_info_nth_run = self.call_on_original_db.previous_db_version_info
+        self.assertEqual(expected_original_db_version_info["source_db_path"], actual_original_db)
+        self.assertEqual(expected_previous_db_version_info, actual_previous_db_info_nth_run)
 
        
     def test_db_version_info_missing_file_logs_critical_and_raises(self):
@@ -233,18 +244,27 @@ class TestIncomingDatabaseCheck(unittest.TestCase):
 
 ############################################################TEST: compare_against_previous_db()#############################################################
 
-    def test_compare_against_previous_db_none_success(self):
+    def test_compare_against_previous_db_no_updates_success(self):
         #Test case - no updates:
         self.call_on_original_db.previous_db = self.original_db
-        outcome_w_no_updates = self.call_on_original_db.compare_against_previous_db()
-        self.assertEqual(outcome_w_no_updates.rows_added, 0)
-        self.assertEqual(outcome_w_no_updates.rows_deleted, 0)
+        self.call_on_original_db.original_db = self.original_db
 
+        self.call_on_original_db.compare_against_previous_db()
+        actual_rows_added = self.call_on_original_db.rows_added
+        actual_rows_deleted = self.call_on_original_db.rows_deleted      
+        self.assertEqual(actual_rows_added, 0)
+        self.assertEqual(actual_rows_deleted, 0)
+
+    def test_compare_against_previous_db_w_updates_success(self):
         #Test case - updates:
         self.call_on_updated_db.previous_db = self.original_db
-        outcome_w_updates = self.call_on_updated_db.compare_against_previous_db()
-        self.assertEqual(outcome_w_updates.rows_added, 1)
-        self.assertEqual(outcome_w_updates.rows_deleted, 0)
+        self.call_on_updated_db.original_db = self.original_db
+
+        self.call_on_updated_db.compare_against_previous_db()
+        actual_rows_added = self.call_on_updated_db.rows_added
+        actual_rows_deleted = self.call_on_updated_db.rows_deleted
+        self.assertEqual(actual_rows_added, 1)
+        self.assertEqual(actual_rows_deleted, 0)
 
 ############################################################TEST: log_incoming_db_version()#############################################################
     @patch("src.pipeline.database_checker.dt.datetime", wraps=dt.datetime)

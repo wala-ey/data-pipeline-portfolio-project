@@ -36,6 +36,7 @@ class IncomingDatabaseCheck:
         self.original_db = None
         self.previous_db = None
         self.previous_db_version_info = None
+        
     def db_version_info(self) -> str | None:
         """Load database version paths from the version log file.
 
@@ -153,9 +154,9 @@ class IncomingDatabaseCheck:
         """
         #write to version log 
         try:
-            previouse_version = self.previous_db_version_info["version"]
+            previous_version = self.previous_db_version_info["version"]
             incoming_db_version_info = {
-                    "version": previouse_version + 1,
+                    "version": previous_version + 1,
                     "captured at": dt.datetime.now(dt.timezone.utc).isoformat(),
                     "source_db_path": self.source_db,
                     "rows_added": self.rows_added,
