@@ -71,3 +71,5 @@ class TestExtract(unittest.TestCase):
             assert_frame_equal(actual_raw_tables[table_name], expected_raw_tables[table_name])
 
         mock_get_table_names.assert_called_once_with(self.dummy_db)
+    
+    
