@@ -18,13 +18,36 @@ The raw educational data is messy. Contains string-formatted dates, mixed numeri
 ## Technologies Used
 - **Python:** Core programming language.
 - **Pandas:** For vectorized data manipulation, cleaning, and nullable extension dtypes (`Int64`).
+- **Shell script:** Runs the pipeline linking the source database, target database, database version logs and analytics CSV file.
 - **Logging Module:** For tracking pipeline execution states and critical errors.
 - **Git & GitHub:** For version control and project tracking.
+
 
 ## How to Use
 1. **Clone the repository:**
    ```bash
    git clone [https://github.com/](https://github.com/)[wala]/data-pipeline-portfolio-project.git
+
+
+## Project Layout
+├── data/
+│   ├── processed/          # SQLite DB and CSV outputs ready for 
+│   └── raw/                # Source SQLite databases
+├── logs/ 
+│    ├──                  # Runtime logs and version history
+├── notebooks/              # Exploratory analysis notebooks
+├── scripts/
+│   └── run_cademycode_pipeline.sh  # Shell wrapper to invoke the pipeline
+├── src/
+│   └── pipeline/
+│       ├── database_checker.py     # Checks DB schema/version state
+│       ├── db_utilities.py         # Shared SQLite connection/query helpers
+│       ├── extractor.py            # Reads raw tables into memory
+│       ├── loader.py               # Writes processed outputs to DB/CSV
+│       ├── logger_config.py        # Configures handlers, formatters, and levels
+│       ├── orchestrator.py         # Coordinates the ETL stages in order
+│       └── transformer.py          # Cleans, validates, and derives features
+└── tests/
 
 ```mermaid
 flowchart TD
