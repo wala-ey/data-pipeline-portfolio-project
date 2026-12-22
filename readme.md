@@ -1,51 +1,21 @@
 # Cademycode ETL Pipeline
 
-**Project Status: Active Developement (Work in Progress)**
+**Status:** Complete
 
-## Description
-Python-based Extract, Transform, Load (ETL) pipeline designed to ingest, clean, normalize, and validate raw educational data. 
+An object-oriented Python ETL pipeline (`Extraction`, `Transformer`, `Loader`, and `Orchestrator`) that pulls raw educational data from SQLite, cleans and normalises it, validates foreign keys, and writes to a central SQLite database plus a joined analytics CSV. For full design notes, see `writeup.md`.
 
-**Why build this:** 
-The raw educational data is messy. Contains string-formatted dates, mixed numeric text, nested JSON contact info, and broken foreign key relationships. This pipeline automates the data wrangling process to transform raw data tables into clean, structured, and analysis-ready formats while implementing structured error logging and exception testing.
+## Why I built it
+The raw data is messy—duplicate rows, empty cells, string-typed columns, JSON contact info, and broken foreign key links. Doing it by hand in a notebook wasn't repeatable, so I wanted a test-gated pipeline with schema checks and logs before anything touches the clean store.
 
-## Features
-- **Automated Type Coercion:** Safely converts string dates into datetimes and parses numeric fields into nullable integers (`Int64`) to prevent silent data corruption.
-- **JSON String Unpacking:** Dynamically flattens nested JSON `contact_info` strings into distinct, queryable DataFrame columns.
-- **Foreign Key Integrity Validation:** Cross-references student records against course and job reference tables, safely isolating and neutralizing orphaned IDs with `NA`.
-- **Structured Error Handling & Logging:** Implements comprehensive `try/except` blocks with custom error escalation and detailed debugging logs.
+## Key features
+- **Type coercion & normalisation:** Converts dates of birth to date objects, casts numeric fields (like study time) to integers, and normalises contact info and names.
+- **JSON unpacking & FK checks:** Flattens JSON `contact_info` and validates foreign keys so joined views don't fill up with junk null rows.
+- **Schema gate & version log:** Run 1 bootstraps the baseline; Run 2+ checks compatibility and records `source_db`, upload dates, and row deltas in `logs/db_version_log.json`.
+- **Boundary error handling & logging:** `db_utilities.py` centralises the context manager (commit/rollback/close) and query helpers, with `logging` to `logs/pipeline.log`.
 
+## Tech stack
+- Python (`pyproject.toml` editable install), Pandas, SQLite (`db_utilities.py`), Bash (`scripts/run_cademycode_pipeline.sh`), `argparse`, `logging`, `unittest`.
 
-## Technologies Used
-- **Python:** Core programming language.
-- **Pandas:** For vectorized data manipulation, cleaning, and nullable extension dtypes (`Int64`).
-- **Shell script:** Runs the pipeline linking the source database, target database, database version logs and analytics CSV file.
-- **Logging Module:** For tracking pipeline execution states and critical errors.
-- **Git & GitHub:** For version control and project tracking.
-
-
-## How to Use
-1. Clone the repository:
-   ```bash
-   git clone [https://github.com/wala-ey/data-pipeline-portfolio-project.git](https://github.com/wala-ey/data-pipeline-portfolio-project.git)
-   cd data-pipeline-portfolio-project
-   ```
-
-2. Create and activate a virtual environment:
-   ```bash
-   python -m venv .venv
-   source .venv/Scripts/activate
-   ```
-   *(On macOS/Linux, use `source .venv/bin/activate`.)*
-
-3. Install the project and its dependencies (such as `pandas`) from `pyproject.toml`:
-   ```bash
-   pip install -e .
-   ```
-
-4. Run the test-gated pipeline script:
-   ```bash
-   bash scripts/run_cademycode_pipeline.sh
-   ```
 
 ## Project Layout
 ```text
@@ -77,6 +47,7 @@ data-pipeline-portfolio-project
 
 
 ```
+## Architecture
 ```mermaid
 flowchart TD
    run_script["Bash gate: scripts/run_cademycode_pipeline.sh<br/>(runs unittest before src/run_pipeline.py)"] --> tests["Run health and unit checks<br/>(unittest suite)"]
@@ -95,5 +66,30 @@ flowchart TD
 
 ```
 ---
+## How to Use
+1. Clone the repository:
+   ```bash
+   git clone [https://github.com/wala-ey/data-pipeline-portfolio-project.git](https://github.com/wala-ey/data-pipeline-portfolio-project.git)
+   cd data-pipeline-portfolio-project
+   ```
 
+2. Create and activate a virtual environment:
+   ```bash
+   python -m venv .venv
+   source .venv/Scripts/activate
+   ```
+   *(On macOS/Linux, use `source .venv/bin/activate`.)*
+
+3. Install the project and its dependencies (such as `pandas`) from `pyproject.toml`:
+   ```bash
+   pip install -e .
+   ```
+
+4. Run the test-gated pipeline script:
+   ```bash
+   bash scripts/run_cademycode_pipeline.sh
+   ```
+
+## Verification (without raw data)
+Raw source data is excluded via `.gitignore`. Reviewers can verify the build via the `unittest` suite, the Mermaid flow above, and redacted snippets from `logs/pipeline.log` and `logs/db_version_log.json`. 
 *Note: Parts of this README were drafted or edited with AI assistance and reviewed against the codebase.*
