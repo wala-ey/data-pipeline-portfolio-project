@@ -1,6 +1,7 @@
 import pandas as pd
 import logging
 import json 
+import datetime
 
 logger = logging.getLogger(__name__)
 
@@ -36,10 +37,20 @@ class Transform:
             for table, df in self.raw_tables.items():
                 setattr(self, table, df)
             logger.debug("Successfully isolated tabbles and dataframes")
-        except Exception as e:
-            logger.critical("Failed to isolate tables dataframes from raw_tables '%s':\n    %s", self.raw_tables.keys(), e)
+        except (AttributeError, TypeError) as e:
+            logger.critical("Failed to isolate tables dataframes from raw_tables '%s':\n    %s", self.raw_tables.keys() if isinstance(self.raw_tables, dict) else type(self.raw_tables).__name__, e)
             raise
+
         return self
+
+    def drop_null_and_duplicates(self):
+        """Remove duplicate rows from each DataFrame in ``raw_tables`` in place."""
+        logger.debug("Overwriting dataframes with cleaned data...")
+
+        for table_name in self.raw_tables:
+            self.raw_tables[table_name] = self.raw_tables[table_name].dropna(how='all').drop_duplicates(ignore_index=True)
+        logger.debug("Dropped all duplicate rows from all dataframes")
+
 
     def calculate_time_spent(self):
         """Convert string ``time_spent_hrs`` to nullable integer ``time_spent_mins``.
@@ -52,14 +63,16 @@ class Transform:
             #time_spend_hrs to to minutes and save as integer to improve clarity and reduce RAM usage
             self.cademycode_students["time_spent_mins"] = (pd.to_numeric(self.cademycode_students["time_spent_hrs"], errors='coerce') * 60).round().astype('Int64')
             logger.debug("Successfully converted 'time_spent_hrs' string values to integer minutes in 'time_spent_mins'")
-            try:          
-                del self.cademycode_students["time_spent_hrs"]
-                logger.debug("Deleted old formated 'time_spend_hrs' column")
-            except Exception as e:
-                logger.critical("Failed to delete old time column (time_spent_hrs):\n    %s", e)
-        except Exception as e:
-            logger.error("Failed to convert 'time_spent_hrs' string values to integer minutes in 'time_spent_mins':\n    %s", e)
+                   
+            del self.cademycode_students["time_spent_hrs"]
+            logger.debug("Deleted old formated 'time_spend_hrs' column")
+        except (TypeError, KeyError) as e:
+            logger.warning("Failed to convert 'time_spent_hrs' string values to integer minutes in 'time_spent_mins':\n    %s", e)
+            raise            
+        except KeyError as e:
+            logger.warning("Failed to convert 'time_spent_hrs' string values to integer minutes in 'time_spent_mins':\n    %s", e)
             raise
+    
         
         return self
 
@@ -70,11 +83,13 @@ class Transform:
             Transform: ``self`` for method chaining.
         """
         try:
-            self.cademycode_students['dob'] = pd.to_datetime(self.cademycode_students['dob'], format="%Y-%m-%d", errors='coerce')
-        except Exception as e:
+            self.cademycode_students['dob'] = pd.to_datetime(self.cademycode_students['dob'], format="%Y-%m-%d", errors='coerce').dt.date
+        except TypeError as e:
+            logger.critical("Failed to set 'dob' datatype to datetime:\n    %s", e)
+            raise 
+        except KeyError as e:
             logger.error("Failed to set 'dob' datatype to datetime:\n    %s", e)
             raise 
-
         return self
 
     def parse_numeric_feilds(self):
@@ -84,15 +99,13 @@ class Transform:
             Transform: ``self`` for method chaining.
         """
         try:
-            for col in ["job_id", "num_course_taken", "current_career_path_id"]:
-                    self.cademycode_students[col] = pd.to_numeric(self.cademycode_students[col], errors='coerce').astype('Int64')
-                    logger.debug(f"Datatypes of {col} column set to {self.cademycode_students[col].dtype}")
-        except Exception as e:
-            logger.error("Failed to change datatype for the columns :\n%s \n    %s", ["job_id", "num_course_taken", "current_career_path_id"], e)
+            self.cademycode_students[ "num_course_taken"] = pd.to_numeric(self.cademycode_students["num_course_taken"], errors='coerce').astype('Int64')
+            logger.debug(f"Datatypes of { "num_course_taken"} column set to {self.cademycode_students[ "num_course_taken"].dtype}")
+        except KeyError as e:
+            logger.critical("Failed to change datatype for the columns :\n%s \n    %s",  "num_course_taken", e)
             raise
-
-        return self
         
+        return self
     
     def parse_contact_info(self):
         """Expand JSON-formatted ``contact_info`` strings into separate columns.
@@ -113,35 +126,28 @@ class Transform:
             """
             try:
                 loaded = json.loads(val)
+                isinstance(loaded, dict)
+
                 return loaded
 
-            except (json.JSONDecodeError, ValueError, TypeError) as e:
-                return {}
+            except (json.JSONDecodeError, TypeError) as e:
+                
+                return {} #return empty dict
         try:
             new_contact_info = self.cademycode_students['contact_info'].apply(safe_json_loading)
             logger.debug("Successfully parsed contact_info JSON strings into dictionary objects")
 
-        except ValueError as v:
-            logger.error("Failed to parse contact_info JSON strings into dictionaries:\n    %s", v)
-
+        except KeyError as e:
+            logger.warning("Failed to parse contact_info JSON strings into dictionaries:\n    %s", e)
+            raise
         try:
             new_contact_info_df = pd.json_normalize(new_contact_info)
             self.cademycode_students = pd.concat([self.cademycode_students.drop(columns=["contact_info"]), new_contact_info_df], axis=1)
             logger.debug("Successfully unpacked 'contact_info' dictionary keys into distinct columns")
-        except Exception as e:
-            logger.error("Failed to unpack 'contact_info' dictionary keys into distinct columns:\n    %s", e)
+        except KeyError as e:
+            logger.warning("Failed to unpack 'contact_info' dictionary keys into distinct columns:\n    %s", e)
             raise
-        return self
 
-
-
-    def drop_null_and_duplicates(self):
-        """Remove duplicate rows from each DataFrame in ``raw_tables`` in place."""
-        logger.debug("Overwriting dataframes with cleaned data...")
-
-        for name, dataframe in self.raw_tables.items():
-            self.raw_tables[name] = dataframe.drop_duplicates()
-        logger.debug("Dropped all duplicate rows from all dataframes")
 
     def validate_fk_values(self):
         """Replace invalid foreign key values in ``cademycode_students`` with ``pd.NA``.
@@ -160,7 +166,7 @@ class Transform:
             if invalid_job_ids_mask.sum() > 0:
                 logger.debug("Relpaced %d invalid job_ids with NA", invalid_job_ids_mask.sum())
 
-        except Exception as e:
+        except KeyError as e:
             logger.error("Failed to ensure all entries in foreign key column 'job_id' are valid:\n    %s", e)
         try:
             valid_course_ids = set(self.cademycode_courses["career_path_id"])
@@ -181,13 +187,13 @@ class Transform:
         """Split ``name`` in ``cademycode_students`` into ``first_name`` and ``last_name``."""
         logger.debug("Splitting full name...")
         try: 
-            split_names = self.cademycode_students["name"].str.split(" ", n=1, expand=True)
+            split_names = self.cademycode_students["name"].str.strip().str.split(" ", n=1, expand=True)
             del self.cademycode_students["name"]
 
             self.cademycode_students.insert(1, "first_name", split_names[0])
             self.cademycode_students.insert(2, "last_name", split_names[1])
             logger.debug("'name' column normalise into 'first_name' and 'last_name' columns")
-        except Exception as e:
+        except (TypeError, ValueError, KeyError) as e:
             logger.critical("Failed to normalise 'name' column into 'first_name' and 'last_name' columns:\n%s", e)
             raise
 
@@ -202,7 +208,7 @@ class Transform:
             for table_name in self.raw_tables.keys():
                 self.staged_tables[table_name] = getattr(self, table_name)
             logger.debug("Successfully set staged_tables")
-        except Exception as e:
+        except KeyError as e:
             logger.critical("Failed to set staged_tables:\n    %s", e)
             raise
         return self.staged_tables
@@ -216,11 +222,11 @@ class Transform:
         """
         logger.info("Transforming data...")
         self.isolate_tables()
+        self.drop_null_and_duplicates()
         self.calculate_time_spent()
         self.parse_dob()
         self.parse_numeric_feilds()
         self.parse_contact_info()
-        self.drop_null_and_duplicates()
         self.validate_fk_values()
         self.normalise_name_to_first_and_last()
         self.return_staged_tables()
