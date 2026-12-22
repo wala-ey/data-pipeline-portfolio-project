@@ -92,4 +92,5 @@ flowchart TD
 
 ## Verification (without raw data)
 Raw source data is excluded via `.gitignore`. Reviewers can verify the build via the `unittest` suite, the Mermaid flow above, and redacted snippets from `logs/pipeline.log` and `logs/db_version_log.json`. 
+
 *Note: Parts of this README were drafted or edited with AI assistance and reviewed against the codebase.*
