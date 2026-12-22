@@ -11,7 +11,7 @@ import datetime as dt
 class TestIncomingDatabaseCheck(unittest.TestCase):
 
     def setUp(self):
-        self.logger_name = "pipeline.database_checker"
+        self.logger_name = IncomingDatabaseCheck.__module__
 
         self.tmp_ctx = TemporaryDirectory()
         self.addCleanup(self.tmp_ctx.cleanup)

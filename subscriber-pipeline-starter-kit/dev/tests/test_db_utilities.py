@@ -8,7 +8,7 @@ from unittest.mock import patch, MagicMock
 
 class TestSQLite3DatabaseConnection(unittest.TestCase):
     def setUp(self):
-        self.logger_name = "pipeline.db_utilities"
+        self.logger_name = SQLite3DatabaseConnection.__module__
 
         tmp_dir = TemporaryDirectory()
         self.addCleanup(tmp_dir.cleanup)

@@ -81,12 +81,12 @@ class TestTransform(unittest.TestCase):
                     '{"mailing_address":"456 Elm Street, Springfield, IL, 62701","email":"sue@example.com"}',
                     'The Amazon'
                     ],
-                'job_id': ['1','2','hss'],
+                'job_id': ['1','5','hss'],
                 'num_course_taken': ['1', '2', 'hss'],
-                'current_career_path_id': ['1', '2', 'hss'],
+                'current_career_path_id': ['1', '5', 'hss'],
                 'time_spent_hrs': ['140.3', '260', 'asleep'],
             }),
-            'cademycode_jobs': pandas.DataFrame({
+            'cademycode_courses': pandas.DataFrame({
                 'career_path_id': ['1', '2' ,'3'],
                 'career_path_name': ['data scientist', 'ux/ui designer', 'iOS developer'],
                 'hours_to_complete': ['20', '25', '30']

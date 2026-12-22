@@ -1,5 +1,4 @@
 import logging
-from . import logger_config 
 from .extractor import Extract
 from .transformer import Transform
 from .loader import Load
