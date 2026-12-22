@@ -24,10 +24,28 @@ The raw educational data is messy. Contains string-formatted dates, mixed numeri
 
 
 ## How to Use
-1. **Clone the repository:**
+1. Clone the repository:
    ```bash
-   git clone [https://github.com/](https://github.com/)[wala]/data-pipeline-portfolio-project.git
+   git clone [https://github.com/wala-ey/data-pipeline-portfolio-project.git](https://github.com/wala-ey/data-pipeline-portfolio-project.git)
+   cd data-pipeline-portfolio-project
+   ```
 
+2. Create and activate a virtual environment:
+   ```bash
+   python -m venv .venv
+   source .venv/Scripts/activate
+   ```
+   *(On macOS/Linux, use `source .venv/bin/activate`.)*
+
+3. Install the project and its dependencies (such as `pandas`) from `pyproject.toml`:
+   ```bash
+   pip install -e .
+   ```
+
+4. Run the test-gated pipeline script:
+   ```bash
+   bash scripts/run_cademycode_pipeline.sh
+   ```
 
 ## Project Layout
 ```text
@@ -61,19 +79,20 @@ data-pipeline-portfolio-project
 ```
 ```mermaid
 flowchart TD
-   run_script[Bash runs ETL orchestrator] --> tests[Run health and unit checks]
-   tests -- Fail --> tests_fail[Log error and exit]
-   tests -- Success --> database_checker[Check database compatibility]
-   database_checker -- Compatible --> updates{Has there been an update?}
-   database_checker -- Incompatible --> database_checker_f(Log error and abort)
-   updates -- Yes --> run_extract[Run extraction]
-   updates -- No --> updates_f(No update; log info and skip)
-   run_extract -- Fail --> run_extract_fail[Log error and exit]
-   run_extract -- Success --> run_trans[Transform data]
-   run_trans -- Fail --> run_trans_fail[Log error and exit]
-   run_trans -- Success --> run_load[Load into clean DB and analytics CSV]
-   run_load -- Fail --> run_load_f(Log error, roll back, and abort)
-   run_load -- Success --> end_process([End])
+   run_script["Bash gate: scripts/run_cademycode_pipeline.sh<br/>(runs unittest before src/run_pipeline.py)"] --> tests["Run health and unit checks<br/>(unittest suite)"]
+   tests -- Fail --> tests_fail["Log error and exit<br/>(logs/pipeline.log)"]
+   tests -- Success --> database_checker["Check database compatibility<br/>(Run 1: bootstrap baseline; Run 2+: vs. baseline & logs/db_version_log.json)"]
+   database_checker -- Compatible --> updates{"Has there been an update?<br/>(new/changed source_db)"}
+   database_checker -- Incompatible --> database_checker_f("Log error and abort<br/>(logs/pipeline.log)")
+   updates -- Yes --> run_extract["Run extraction<br/>(db_utilities.py -> DataFrames)"]
+   updates -- No --> updates_f("No update; log info and skip<br/>(logs/pipeline.log)")
+   run_extract -- Fail --> run_extract_fail["Log error and exit<br/>(logs/pipeline.log)"]
+   run_extract -- Success --> run_trans["Transform data<br/>(normalise, types, FK checks)"]
+   run_trans -- Fail --> run_trans_fail["Log error and exit<br/>(logs/pipeline.log)"]
+   run_trans -- Success --> run_load["Load into clean DB and analytics CSV<br/>(db_utilities.py context manager)"]
+   run_load -- Fail --> run_load_f("Log error, roll back, and abort<br/>(logs/pipeline.log)")
+   run_load -- Success --> end_process(["End"])
+
 ```
 ---
 
