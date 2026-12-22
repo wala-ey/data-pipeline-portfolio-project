@@ -59,7 +59,7 @@ class TestLoad(unittest.TestCase):
     def test_load_to_target_db_attribute_error_logs_critical_and_raises(self): 
         self.loader.staged_tables = None      #if somethign goes wrong check that it was logged and raises an error:
         with self.assertLogs(logger=self.logger_name, level="CRITICAL"):
-            with self.assertRaises(AttributeError):
+            with self.assertRaises(TypeError):
                 self.loader.load_to_target_db()
 
     @patch("pipeline.loader.SQLite3DatabaseConnection")

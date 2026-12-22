@@ -80,7 +80,7 @@ class SQLite3DatabaseConnection():
                     self.connection.rollback()
                     logger.debug("Rollback successful for '%s'", self.database)
                 except sqlite3.Error as e:
-                    logger.critical("Failed to rollback transacion on '%s': - %s", self.database, e)
+                    logger.critical("Failed to rollback transaction on '%s': - %s", self.database, e)
                     raise 
 
             else:

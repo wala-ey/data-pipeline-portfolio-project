@@ -9,7 +9,7 @@ DB_VERSION_LOGS="logs/db_version_log.json"
 
 
 
-if python -m unittest discover -s tests; then 
+if python -m unittest discover -s tests -v; then 
     python src/run_pipeline.py \
         --source_db "$SOURCE_DB" \
         --target_db "$TARGET_DB" \

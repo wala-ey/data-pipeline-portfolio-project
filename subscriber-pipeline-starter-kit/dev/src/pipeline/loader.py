@@ -19,12 +19,15 @@ class Load:
         """Load cleaned dataframes to target data base"""
         logger.debug("Loading clean dataframes to target database '%s'", self.target_db)
         try:
+            if not isinstance(self.staged_tables, dict):
+                logger.critical("staged_tables must be of type: dict")
+                raise TypeError
             with SQLite3DatabaseConnection(self.target_db) as conn:
                 for table_name, df in self.staged_tables.items():
                     df.to_sql(table_name, conn, if_exists='replace', index=False)
             logger.debug("Successfully uploaded clean data to database '%s'", self.target_db)
         except (AttributeError, OSError) as e:
-            logger.critical("Failed to upload clean data to databae '%s':\n    %s", self.target_db, e)
+            logger.critical("Failed to upload clean data to database '%s':\n    %s", self.target_db, e)
             raise 
         
     def create_analytics_view(self):
