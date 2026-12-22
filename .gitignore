@@ -5,3 +5,4 @@ data/
 .venv/
 .vscode/
 *.egg-info/
+logs\pipeline.log
