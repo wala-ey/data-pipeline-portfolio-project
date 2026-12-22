@@ -30,6 +30,8 @@ The raw educational data is messy. Contains string-formatted dates, mixed numeri
 
 
 ## Project Layout
+```text
+data-pipeline-portfolio-project
 ├── data/
 │   ├── processed/          # SQLite DB and CSV outputs ready for 
 │   └── raw/                # Source SQLite databases
@@ -37,18 +39,26 @@ The raw educational data is messy. Contains string-formatted dates, mixed numeri
 │    ├──                  # Runtime logs and version history
 ├── notebooks/              # Exploratory analysis notebooks
 ├── scripts/
-│   └── run_cademycode_pipeline.sh  # Shell wrapper to invoke the pipeline
+│   └── run_cademycode_pipeline.sh  # Shell wrapper to invoke the 
 ├── src/
 │   └── pipeline/
-│       ├── database_checker.py     # Checks DB schema/version state
-│       ├── db_utilities.py         # Shared SQLite connection/query helpers
+│       ├── database_checker.py     # Checks DB schema/version 
+│       ├── db_utilities.py         # Shared SQLite connection/query
 │       ├── extractor.py            # Reads raw tables into memory
 │       ├── loader.py               # Writes processed outputs to DB/CSV
 │       ├── logger_config.py        # Configures handlers, formatters, and levels
 │       ├── orchestrator.py         # Coordinates the ETL stages in order
 │       └── transformer.py          # Cleans, validates, and derives features
 └── tests/
+      ├── test_database_checker.py 
+      ├── test_db_utilities.py     
+      ├── test_extractor.py        
+      ├── test_loader.py           
+      ├── test_orchestrator.py     
+      └── test_transformer.py      
 
+
+```
 ```mermaid
 flowchart TD
    run_script[Bash runs ETL orchestrator] --> tests[Run health and unit checks]
